@@ -11,6 +11,7 @@ export const PAGES: { path: string; title: string; parent?: string }[] = [
 	{ path: '/obs/overlay/*', title: 'Overlay editor' },
 	{ path: '/obs/dashboard', title: 'Tournament Dashboard', parent: '/obs' },
 	{ path: '/obs/setup', title: 'OBS Connection', parent: '/obs' },
+	{ path: '/obs/slippi', title: 'Slippi Connection', parent: '/obs' },
 	{ path: '/obs/automation', title: 'Automation', parent: '/obs' },
 	{ path: '/obs/settings/scene', title: 'Scene Commands', parent: '/obs/automation' },
 	{ path: '/obs/settings/controller', title: 'Controller Commands', parent: '/obs/automation' },

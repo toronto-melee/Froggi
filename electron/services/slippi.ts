@@ -1,4 +1,4 @@
-import { DolphinConnection, Ports, ConnectionEvent, DolphinMessageType, ConnectionStatus, SlpStream } from '@slippi/slippi-js/node';
+import { ConsoleConnection, DolphinConnection, Ports, ConnectionEvent, DolphinMessageType, ConnectionStatus, SlpStream } from '@slippi/slippi-js/node';
 import { inject, singleton } from 'tsyringe';
 import type { ElectronLog } from 'electron-log';
 import { ConnectionState, NotificationType } from '../../frontend/src/lib/models/enum';
@@ -15,10 +15,15 @@ import { SqliteCurrentPlayer } from './sqlite/sqliteCurrentPlayer';
 import { dateTimeNow } from './../utils/functions';
 import { ElectronSessionStore } from './store/storeSession';
 import { OverlayInjector } from './injectOverlay';
+import { ElectronFroggiStore } from './store/storeFroggi';
+import type { TypedEmitter } from '../../frontend/src/lib/utils/customEventEmitter';
+import type { SlippiConnectionSettings } from '../../frontend/src/lib/models/types/froggiConfigTypes';
+import { RELAY_HOST } from '../../frontend/src/lib/utils/slippiConnection';
 
 @singleton()
 export class SlippiJs {
 	dolphinConnection = new DolphinConnection();
+	relayConnection: ConsoleConnection | null = null;
 	private dolphinProcessInterval: NodeJS.Timeout;
 	constructor(
 		@inject('ElectronLog') private log: ElectronLog,
@@ -31,7 +36,9 @@ export class SlippiJs {
 		@inject(ElectronSettingsStore) private storeSettings: ElectronSettingsStore,
 		@inject(MessageHandler) private messageHandler: MessageHandler,
 		@inject(MemoryRead) private memoryRead: MemoryRead,
-		@inject(OverlayInjector) private overlayInjection: OverlayInjector
+		@inject(OverlayInjector) private overlayInjection: OverlayInjector,
+		@inject(ElectronFroggiStore) private storeFroggi: ElectronFroggiStore,
+		@inject('ClientEmitter') private clientEmitter: TypedEmitter
 	) {
 		this.initSlippiJs();
 	}
@@ -39,8 +46,12 @@ export class SlippiJs {
 	initSlippiJs() {
 		this.log = scopedLog(this.log, 'Slippi');
 		this.log.info('Initializing SlippiJs');
-		// Scenes follow Dolphin through flows (the "Scene switching" flow: Dolphin connects / disconnects).
-		this.startProcessSearchInterval();
+		this.clientEmitter.on('SetSlippiConnection', () =>
+			setTimeout(() => this.applyConnectionSettings(), 0)
+		);
+		const settings = this.connectionSettings;
+		if (settings.mode === 'relay') this.connectRelay(settings);
+		else this.startProcessSearchInterval();
 
 		this.dolphinConnection.on(ConnectionEvent.STATUS_CHANGE, async (status) => {
 			this.log.info('Dolphin Connection State:', ConnectionStatus[status]);
@@ -80,12 +91,59 @@ export class SlippiJs {
 		});
 	}
 
+	private get connectionSettings(): SlippiConnectionSettings {
+		return this.storeFroggi.getSlippiConnection();
+	}
+
+	private applyConnectionSettings() {
+		const settings = this.connectionSettings;
+		this.stopProcessSearchInterval();
+		this.relayConnection?.disconnect();
+		this.relayConnection = null;
+		this.dolphinConnection.disconnect();
+		this.storeDolphin.setDolphinConnectionState(ConnectionState.Disconnected);
+		if (settings.mode === 'relay') this.connectRelay(settings);
+		else this.startProcessSearchInterval();
+	}
+
+	private connectRelay(settings: SlippiConnectionSettings) {
+		const relay = new ConsoleConnection();
+		this.relayConnection = relay;
+		this.storeDolphin.setDolphinConnectionState(ConnectionState.Connecting);
+		this.log.info(`Connecting to console relay on port ${settings.port} (realtime=${settings.realtime})`);
+		relay.on(ConnectionEvent.DATA, (data) => this.slpStream.process(data));
+		relay.on(ConnectionEvent.HANDSHAKE, (details) =>
+			this.log.info('Console relay handshake:', details.consoleNick)
+		);
+		relay.on(ConnectionEvent.STATUS_CHANGE, (status) => {
+			if (status === ConnectionStatus.CONNECTED) {
+				this.messageHandler.sendMessage('Notification', 'Console relay connected', NotificationType.Success);
+				void this.handleRelayConnected();
+			} else if (status === ConnectionStatus.DISCONNECTED) {
+				this.storeDolphin.setDolphinConnectionState(ConnectionState.Disconnected);
+			} else {
+				this.storeDolphin.setDolphinConnectionState(ConnectionState.Connecting);
+			}
+		});
+		relay.on(ConnectionEvent.ERROR, (err) => this.log.warn('Console relay error:', err));
+		relay.connect(RELAY_HOST, settings.port, settings.realtime).catch((err) => {
+			this.log.warn(`Console relay on port ${settings.port} failed:`, err);
+			this.storeDolphin.setDolphinConnectionState(ConnectionState.Disconnected);
+		});
+	}
+
+	private async handleRelayConnected() {
+		this.storeDolphin.setDolphinConnectionState(ConnectionState.Connected);
+		await this.storeSession.checkAndResetSessionStats();
+	}
+
 	private handleDisconnected() {
 		this.storeDolphin.setDolphinConnectionState(ConnectionState.Disconnected);
+		if (this.connectionSettings.mode === 'relay') return;
 		this.memoryRead.stopMemoryRead();
 		void this.overlayInjection.stopInjection();
 		setTimeout(() => {
-			this.startProcessSearchInterval();
+			if (this.connectionSettings.mode === 'dolphin') this.startProcessSearchInterval();
 		}, 1000);
 	}
 
@@ -117,6 +175,7 @@ export class SlippiJs {
 
 	private async startProcessSearchInterval() {
 		this.stopProcessSearchInterval();
+		if (this.connectionSettings.mode !== 'dolphin') return;
 		this.storeDolphin.setDolphinConnectionState(ConnectionState.Searching);
 		this.log.info('Looking For Dolphin Process');
 		this.dolphinProcessInterval = setInterval(async () => {

@@ -113,6 +113,7 @@ export interface MessageEvents {
 	CurrentMatch: (matchStats: MatchStats) => void;
 	CurrentOverlayEditor: (overlay: OverlayEditor) => void;
 	DolphinConnectionState: (state: ConnectionState | undefined) => void;
+	SetSlippiConnection: (mode: 'dolphin' | 'relay', port: number, realtime: boolean) => void;
 	FroggiSettings: (settings: Froggi) => void;
 	GameFrame: (frame: FrameEntryType | undefined | null) => void;
 	GameScore: (score: number[]) => void;

@@ -1,6 +1,7 @@
 // https://www.npmjs.com/package/electron-store
 import Store from 'electron-store';
-import type { Froggi } from '../../../frontend/src/lib/models/types/froggiConfigTypes';
+import type { Froggi, SlippiConnectionSettings } from '../../../frontend/src/lib/models/types/froggiConfigTypes';
+import { normalizeSlippiConnection } from '../../../frontend/src/lib/utils/slippiConnection';
 import { delay, inject, singleton } from 'tsyringe';
 import type { ElectronLog } from 'electron-log';
 import EventEmitter2 from 'eventemitter2';
@@ -75,6 +76,14 @@ export class ElectronFroggiStore {
         this.store.set("settings.froggi.autoInjectEnabled", enabled);
     }
 
+    getSlippiConnection(): SlippiConnectionSettings {
+        return normalizeSlippiConnection(this.getFroggiConfig().slippiConnection);
+    }
+
+    setSlippiConnection(settings: SlippiConnectionSettings) {
+        this.store.set("settings.froggi.slippiConnection", normalizeSlippiConnection(settings));
+    }
+
     // Persisted set of overlays toggled for injection — kept outside settings.froggi so it doesn't
     // churn FroggiSettings; survives Dolphin disconnect so the toggle "stays on".
     getAutoInjectOverlayIds(): string[] {
@@ -147,6 +156,9 @@ export class ElectronFroggiStore {
         });
         this.clientEmitter.on('SetAutoInjectEnabled', (enabled: boolean) => {
             this.setAutoInjectEnabled(enabled);
+        });
+        this.clientEmitter.on('SetSlippiConnection', (mode: 'dolphin' | 'relay', port: number, realtime: boolean) => {
+            this.setSlippiConnection({ mode, port, realtime });
         });
         this.clientEmitter.on('SetCloseAction', (action: 'minimize' | 'quit' | null) => {
             if (action) {

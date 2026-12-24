@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { isAuthorized } from '$lib/utils/store.svelte';
-	import { Layers, Trophy, BookOpen, PlugZap, Workflow } from 'lucide-svelte';
+	import { Layers, Trophy, BookOpen, PlugZap, Workflow, Radio } from 'lucide-svelte';
 
 	// URLs stay under /obs (OBS browser sources and bookmarks point here); only the labels say "Stream".
 	const navItems = [
@@ -24,6 +24,13 @@
 			description: 'Status, one-click setup and the WebSocket address.',
 			path: '/obs/setup',
 			icon: PlugZap,
+			requiresAuth: false,
+		},
+		{
+			label: 'Slippi Connection',
+			description: 'Dolphin or console relay — status and settings.',
+			path: '/obs/slippi',
+			icon: Radio,
 			requiresAuth: false,
 		},
 		{

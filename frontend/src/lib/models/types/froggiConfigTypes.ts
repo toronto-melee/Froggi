@@ -1,4 +1,12 @@
 
+export type SlippiConnectionMode = 'dolphin' | 'relay';
+
+export interface SlippiConnectionSettings {
+  mode: SlippiConnectionMode;
+  port: number;
+  realtime: boolean;
+}
+
 export interface Froggi {
   betaOptIn: boolean | undefined;
   version: string | undefined;
@@ -15,4 +23,5 @@ export interface Froggi {
   mcpTailscaleEnabled: boolean | undefined;
   /** Auto-inject the toggled overlay set into Dolphin when it connects. undefined = not yet asked. */
   autoInjectEnabled: boolean | undefined;
+  slippiConnection: SlippiConnectionSettings | undefined;
 }
