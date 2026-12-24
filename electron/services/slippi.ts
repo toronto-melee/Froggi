@@ -19,12 +19,14 @@ import { ElectronFroggiStore } from './store/storeFroggi';
 import type { TypedEmitter } from '../../frontend/src/lib/utils/customEventEmitter';
 import type { SlippiConnectionSettings } from '../../frontend/src/lib/models/types/froggiConfigTypes';
 import { RELAY_HOST } from '../../frontend/src/lib/utils/slippiConnection';
+import { tryProcessSlpData } from '../utils/slpStreamGuard';
 
 @singleton()
 export class SlippiJs {
 	dolphinConnection = new DolphinConnection();
 	relayConnection: ConsoleConnection | null = null;
 	private dolphinProcessInterval: NodeJS.Timeout;
+	private slpErrorNotified = false;
 	constructor(
 		@inject('ElectronLog') private log: ElectronLog,
 		@inject('SlpStream') private slpStream: SlpStream,
@@ -76,7 +78,7 @@ export class SlippiJs {
 				case DolphinMessageType.GAME_EVENT:
 					{
 						const decoded = Buffer.from(message.payload ?? '', 'base64');
-						this.slpStream.process(decoded);
+						this.handleSlpData(decoded);
 						break;
 					}
 			}
@@ -101,6 +103,7 @@ export class SlippiJs {
 		this.relayConnection?.disconnect();
 		this.relayConnection = null;
 		this.dolphinConnection.disconnect();
+		this.slpErrorNotified = false;
 		this.storeDolphin.setDolphinConnectionState(ConnectionState.Disconnected);
 		if (settings.mode === 'relay') this.connectRelay(settings);
 		else this.startProcessSearchInterval();
@@ -111,7 +114,7 @@ export class SlippiJs {
 		this.relayConnection = relay;
 		this.storeDolphin.setDolphinConnectionState(ConnectionState.Connecting);
 		this.log.info(`Connecting to console relay on port ${settings.port} (realtime=${settings.realtime})`);
-		relay.on(ConnectionEvent.DATA, (data) => this.slpStream.process(data));
+		relay.on(ConnectionEvent.DATA, (data) => this.handleSlpData(data));
 		relay.on(ConnectionEvent.HANDSHAKE, (details) =>
 			this.log.info('Console relay handshake:', details.consoleNick)
 		);
@@ -130,6 +133,20 @@ export class SlippiJs {
 			this.log.warn(`Console relay on port ${settings.port} failed:`, err);
 			this.storeDolphin.setDolphinConnectionState(ConnectionState.Disconnected);
 		});
+	}
+
+	private handleSlpData(data: Uint8Array) {
+		const error = tryProcessSlpData(this.slpStream, data);
+		if (!error) return;
+		this.log.warn('Dropped unreadable Slippi data:', error);
+		if (this.slpErrorNotified) return;
+		this.slpErrorNotified = true;
+		this.messageHandler.sendMessage(
+			'Notification',
+			'Slippi data was corrupted — the stream was kept alive',
+			NotificationType.Warning,
+			4000
+		);
 	}
 
 	private async handleRelayConnected() {
