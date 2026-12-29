@@ -112,6 +112,14 @@ export class SlippiJs {
 	private connectRelay(settings: SlippiConnectionSettings) {
 		const relay = new ConsoleConnection();
 		this.relayConnection = relay;
+		let everConnected = false;
+		const retry = () => {
+			if (everConnected || this.relayConnection !== relay) return;
+			setTimeout(() => {
+				if (this.relayConnection !== relay) return;
+				this.connectRelay(settings);
+			}, 3000);
+		};
 		this.storeDolphin.setDolphinConnectionState(ConnectionState.Connecting);
 		this.log.info(`Connecting to console relay on port ${settings.port} (realtime=${settings.realtime})`);
 		relay.on(ConnectionEvent.DATA, (data) => this.handleSlpData(data));
@@ -120,10 +128,12 @@ export class SlippiJs {
 		);
 		relay.on(ConnectionEvent.STATUS_CHANGE, (status) => {
 			if (status === ConnectionStatus.CONNECTED) {
+				everConnected = true;
 				this.messageHandler.sendMessage('Notification', 'Console relay connected', NotificationType.Success);
 				void this.handleRelayConnected();
 			} else if (status === ConnectionStatus.DISCONNECTED) {
 				this.storeDolphin.setDolphinConnectionState(ConnectionState.Disconnected);
+				retry();
 			} else {
 				this.storeDolphin.setDolphinConnectionState(ConnectionState.Connecting);
 			}
@@ -132,6 +142,7 @@ export class SlippiJs {
 		relay.connect(RELAY_HOST, settings.port, settings.realtime).catch((err) => {
 			this.log.warn(`Console relay on port ${settings.port} failed:`, err);
 			this.storeDolphin.setDolphinConnectionState(ConnectionState.Disconnected);
+			retry();
 		});
 	}
 

@@ -22,7 +22,8 @@
 	$: connected = $dolphinState === ConnectionState.Connected;
 	$: connecting = $dolphinState === ConnectionState.Connecting;
 	$: searching = $dolphinState === ConnectionState.Searching;
-	$: portValid = Number.isInteger(port) && port > 0 && port <= 65535;
+	$: portNumber = Number(port);
+	$: portValid = Number.isInteger(portNumber) && portNumber > 0 && portNumber <= 65535;
 
 	$: headline = connected
 		? 'Connected'
@@ -39,8 +40,8 @@
 
 	const save = () => {
 		if (mode === 'relay' && !portValid) return notifications.danger('Port must be 1–65535', 2000);
-		$electronEmitter.emit('SetSlippiConnection', mode, port, realtime);
-		notifications.success(mode === 'relay' ? `Connecting to relay port ${port}` : 'Connecting to Dolphin', 2000);
+		$electronEmitter.emit('SetSlippiConnection', mode, portNumber, realtime);
+		notifications.success(mode === 'relay' ? `Connecting to relay port ${portNumber}` : 'Connecting to Dolphin', 2000);
 	};
 </script>
 
@@ -72,7 +73,7 @@
 				<div class="fields">
 					<label class="field field--port">
 						<span class="field-label" class:field-label--bad={!portValid}>Port</span>
-						<input class="field-input border-secondary" type="text" placeholder="1667" bind:value={port} />
+						<input class="field-input border-secondary" type="number" placeholder="1667" bind:value={port} />
 					</label>
 				</div>
 				<label class="toggle-row border-secondary">
