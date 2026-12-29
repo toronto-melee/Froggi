@@ -48,7 +48,7 @@ const setup = () => {
 	const log = { info: () => {}, warn: () => {}, error: () => {} };
 	const sent: { topic: string; payload: unknown[] }[] = [];
 	const messageHandler = { sendMessage: (topic: string, ...payload: unknown[]) => sent.push({ topic, payload }) };
-	let stored: StartggConfig = { token: '', slug: '', selectedQueue: -1 };
+	let stored: StartggConfig = { token: '', slug: '', selectedQueue: -1, autoFollow: false, boThreshold: 8 };
 	const storeSettings = {
 		getStartggConfig: () => stored,
 		setStartggConfig: (patch: Partial<StartggConfig>) => {
@@ -56,9 +56,13 @@ const setup = () => {
 		},
 	};
 	const started: unknown[][] = [];
+	let phase = 'lobby';
 	const setService = {
 		startSet: (...args: unknown[]) => started.push(args),
-		getState: () => ({ phase: 'lobby' }),
+		getState: () => ({ phase }),
+	};
+	const setPhase = (next: string) => {
+		phase = next;
 	};
 	const service = new StartggService(
 		log as never,
@@ -71,7 +75,7 @@ const setup = () => {
 		const states = sent.filter((m) => m.topic === 'Startgg').map((m) => m.payload[0] as StartggState);
 		return states[states.length - 1];
 	};
-	return { service, emitter, sent, started, lastState, storeSettings };
+	return { service, emitter, sent, started, lastState, storeSettings, setPhase };
 };
 
 describe('start.gg service', () => {
@@ -166,6 +170,61 @@ describe('start.gg service', () => {
 		await service.refresh();
 		expect(post).not.toHaveBeenCalled();
 		expect(sent.filter((m) => m.topic === 'Startgg').length).toBe(1);
+	});
+
+	it('auto-starts a new active set once when the dashboard is idle', async () => {
+		post.mockResolvedValueOnce(tournamentResponse).mockResolvedValueOnce(setResponse);
+		const { service, started, storeSettings } = setup();
+		storeSettings.setStartggConfig({ token: 't', slug: 'slug', autoFollow: true, boThreshold: 8 });
+
+		await service.refresh();
+		expect(started).toEqual([['PlayerOne', 'PlayerTwo', 5, true, 'singles']]);
+
+		post.mockResolvedValueOnce(tournamentResponse).mockResolvedValueOnce(setResponse);
+		await service.refresh();
+		expect(started).toHaveLength(1);
+	});
+
+	it('does not auto-start while a set is in progress or when auto-follow is off', async () => {
+		post.mockResolvedValueOnce(tournamentResponse).mockResolvedValueOnce(setResponse);
+		const { service, started, storeSettings, setPhase } = setup();
+		storeSettings.setStartggConfig({ token: 't', slug: 'slug', autoFollow: true, boThreshold: 8 });
+		setPhase('playing');
+
+		await service.refresh();
+		expect(started).toHaveLength(0);
+
+		setPhase('lobby');
+		storeSettings.setStartggConfig({ autoFollow: false });
+		post.mockResolvedValueOnce(tournamentResponse).mockResolvedValueOnce(setResponse);
+		await service.refresh();
+		expect(started).toHaveLength(0);
+	});
+
+	it('uses Bo3 when the loser places worse than the cutoff', async () => {
+		const earlyRound = JSON.parse(JSON.stringify(tournamentResponse));
+		earlyRound.data.data.tournament.streamQueue[1].sets[0].lPlacement = 17;
+		post.mockResolvedValueOnce(earlyRound).mockResolvedValueOnce(setResponse);
+		const { service, started, storeSettings } = setup();
+		storeSettings.setStartggConfig({ token: 't', slug: 'slug', autoFollow: true, boThreshold: 8 });
+
+		await service.refresh();
+		expect(started).toEqual([['PlayerOne', 'PlayerTwo', 3, true, 'singles']]);
+	});
+
+	it('does not auto-start a set that was already started by hand', async () => {
+		post.mockResolvedValueOnce(tournamentResponse).mockResolvedValueOnce(setResponse);
+		const { service, started, storeSettings } = setup();
+		storeSettings.setStartggConfig({ token: 't', slug: 'slug', autoFollow: false, boThreshold: 8 });
+
+		await service.refresh();
+		service.applyActiveSet(3);
+		expect(started).toHaveLength(1);
+
+		storeSettings.setStartggConfig({ autoFollow: true });
+		post.mockResolvedValueOnce(tournamentResponse).mockResolvedValueOnce(setResponse);
+		await service.refresh();
+		expect(started).toHaveLength(1);
 	});
 
 	it('re-arms polling when the config changes', async () => {

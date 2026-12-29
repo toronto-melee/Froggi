@@ -1,5 +1,6 @@
 import {
 	activeSetOf,
+	bestOfForPlacement,
 	buildActiveSet,
 	parseQueues,
 	pickQueue,
@@ -62,6 +63,14 @@ describe('start.gg mapping', () => {
 		expect(pickQueue(queues, 5)).toBe(1);
 		expect(pickQueue([{ streamName: 'Main', activeSetId: null }], -1)).toBe(0);
 		expect(pickQueue([], -1)).toBe(-1);
+	});
+
+	it('picks best-of from the loser placement and the cutoff', () => {
+		expect(bestOfForPlacement(3, 8)).toBe(5);
+		expect(bestOfForPlacement(8, 8)).toBe(5);
+		expect(bestOfForPlacement(9, 8)).toBe(3);
+		expect(bestOfForPlacement(17, 8)).toBe(3);
+		expect(bestOfForPlacement(3, -1)).toBe(3);
 	});
 
 	it('builds a singles set from gamer tags, falling back to entrant names', () => {

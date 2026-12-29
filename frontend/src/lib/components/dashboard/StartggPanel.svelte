@@ -25,6 +25,16 @@
 			selectedQueue: Number((event.currentTarget as HTMLSelectElement).value),
 		});
 	};
+	const toggleAutoFollow = (event: Event) => {
+		$electronEmitter.emit('SetStartggConfig', {
+			autoFollow: (event.currentTarget as HTMLInputElement).checked,
+		});
+	};
+	const setThreshold = (event: Event) => {
+		$electronEmitter.emit('SetStartggConfig', {
+			boThreshold: Number((event.currentTarget as HTMLInputElement).value) || 8,
+		});
+	};
 </script>
 
 <div class="startgg-panel border-secondary rounded">
@@ -58,6 +68,25 @@
 			</select>
 		</label>
 	{/if}
+	{#if $startgg}
+		<label class="toggle-row border-secondary">
+			<span class="toggle-label text-secondary-color">Auto-start new sets</span>
+			<input type="checkbox" class="toggle-check" checked={$startgg.autoFollow} on:change={toggleAutoFollow} />
+		</label>
+		{#if $startgg.autoFollow}
+			<label class="row">
+				<span class="row-label">Bo5 when the loser places top</span>
+				<input
+					class="row-input border-secondary"
+					type="number"
+					min="1"
+					max="64"
+					value={$startgg.boThreshold}
+					on:change={setThreshold}
+				/>
+			</label>
+		{/if}
+	{/if}
 	{#if $startgg?.activeSet}
 		{@const set = $startgg.activeSet}
 		<div class="active-set">
@@ -85,5 +114,8 @@
 	.row-label { font-size: 0.7rem; opacity: 0.55; width: 6rem; flex-shrink: 0; }
 	.row-input { flex: 1; min-width: 0; height: 1.75rem; padding: 0 0.5rem; font-size: 0.75rem; background: transparent; color: var(--secondary-color); border-width: 1px; border-style: solid; border-radius: 0.25rem; outline: none; }
 	.active-set { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+	.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.35rem 0.6rem; border-width: 1px; border-style: solid; border-radius: 0.375rem; }
+	.toggle-label { font-size: 0.75rem; }
+	.toggle-check { width: 1rem; height: 1rem; accent-color: #4ade80; }
 	.active-toggle { border-color: #4ade80; color: #4ade80; }
 </style>

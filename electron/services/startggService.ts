@@ -11,6 +11,7 @@ import type {
 } from '../../frontend/src/lib/models/types/startgg';
 import {
 	activeSetOf,
+	bestOfForPlacement,
 	buildActiveSet,
 	parseQueues,
 	pickQueue,
@@ -52,6 +53,7 @@ const SET_QUERY = `query SetQuery($setId: ID!) {
 export class StartggService {
 	private log: ElectronLog;
 	private timer: NodeJS.Timeout | undefined;
+	private lastAutoSetId: number | null = null;
 	private state: StartggState = {
 		tokenSet: false,
 		slug: '',
@@ -61,6 +63,8 @@ export class StartggService {
 		syncing: false,
 		lastSyncAt: null,
 		lastError: null,
+		autoFollow: false,
+		boThreshold: 8,
 	};
 
 	constructor(
@@ -82,11 +86,14 @@ export class StartggService {
 
 	private applyConfig() {
 		const config = this.storeSettings.getStartggConfig();
+		if (config.slug !== this.state.slug) this.lastAutoSetId = null;
 		this.state = {
 			...this.state,
 			tokenSet: Boolean(config.token),
 			slug: config.slug,
 			selectedQueue: config.selectedQueue,
+			autoFollow: config.autoFollow,
+			boThreshold: config.boThreshold,
 		};
 		clearInterval(this.timer);
 		this.timer = undefined;
@@ -121,6 +128,8 @@ export class StartggService {
 			...this.state,
 			tokenSet: Boolean(config.token),
 			slug: config.slug,
+			autoFollow: config.autoFollow,
+			boThreshold: config.boThreshold,
 			syncing: true,
 			lastError: null,
 		};
@@ -155,6 +164,7 @@ export class StartggService {
 				lastError: null,
 			};
 			if (selectedQueue !== config.selectedQueue) this.storeSettings.setStartggConfig({ selectedQueue });
+			this.maybeAutoStart(activeSet);
 		} catch (err) {
 			const message = axios.isAxiosError(err)
 				? (err.response?.data as { errors?: { message?: string }[] } | undefined)?.errors?.[0]
@@ -171,6 +181,7 @@ export class StartggService {
 	applyActiveSet(bestOf: 3 | 5) {
 		const activeSet = this.state.activeSet;
 		if (!activeSet) return;
+		this.lastAutoSetId = activeSet.id;
 		this.setService.startSet(
 			activeSet.p1Name,
 			activeSet.p2Name,
@@ -181,6 +192,30 @@ export class StartggService {
 		this.messageHandler.sendMessage(
 			'Notification',
 			`start.gg: ${activeSet.p1Name} vs ${activeSet.p2Name}`,
+			NotificationType.Success,
+			3000
+		);
+	}
+
+	private maybeAutoStart(activeSet: StartggActiveSet | null) {
+		if (!this.state.autoFollow || !activeSet || activeSet.id === this.lastAutoSetId) return;
+		const phase = this.setService.getState().phase;
+		if (phase !== 'lobby' && phase !== 'setComplete') return;
+		const bestOf = bestOfForPlacement(activeSet.lPlacement, this.state.boThreshold);
+		this.lastAutoSetId = activeSet.id;
+		this.setService.startSet(
+			activeSet.p1Name,
+			activeSet.p2Name,
+			bestOf,
+			true,
+			activeSet.isDoubles ? 'doubles' : 'singles'
+		);
+		this.log.info(
+			`start.gg auto-started set ${activeSet.id}: ${activeSet.p1Name} vs ${activeSet.p2Name} Bo${bestOf}`
+		);
+		this.messageHandler.sendMessage(
+			'Notification',
+			`start.gg: started ${activeSet.p1Name} vs ${activeSet.p2Name} (Bo${bestOf})`,
 			NotificationType.Success,
 			3000
 		);

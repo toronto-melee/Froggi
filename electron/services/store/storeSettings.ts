@@ -49,6 +49,8 @@ export class ElectronSettingsStore {
 			token: stored?.token?.trim() ?? '',
 			slug: stored?.slug?.trim() ?? '',
 			selectedQueue: Number.isInteger(stored?.selectedQueue) ? (stored!.selectedQueue as number) : -1,
+			autoFollow: stored?.autoFollow === true,
+			boThreshold: Number.isInteger(stored?.boThreshold) ? (stored!.boThreshold as number) : 8,
 		};
 	}
 

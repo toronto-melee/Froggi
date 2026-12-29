@@ -67,6 +67,9 @@ export const pickQueue = (queues: StartggQueue[], preferred: number): number => 
 	return queues.length > 0 ? 0 : -1;
 };
 
+export const bestOfForPlacement = (lPlacement: number, threshold: number): 3 | 5 =>
+	threshold >= 0 && lPlacement <= threshold ? 5 : 3;
+
 export const buildActiveSet = (set: StartggRawSet, slots: StartggRawSlot[]): StartggActiveSet => {
 	const isDoubles = slots.some((slot) => (slot.entrant?.participants?.length ?? 0) > 1);
 	const names = slots.map((slot) =>

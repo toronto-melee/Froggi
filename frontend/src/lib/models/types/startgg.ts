@@ -17,6 +17,8 @@ export interface StartggConfig {
 	token: string;
 	slug: string;
 	selectedQueue: number;
+	autoFollow: boolean;
+	boThreshold: number;
 }
 
 export interface StartggState {
@@ -28,4 +30,6 @@ export interface StartggState {
 	syncing: boolean;
 	lastSyncAt: number | null;
 	lastError: string | null;
+	autoFollow: boolean;
+	boThreshold: number;
 }
