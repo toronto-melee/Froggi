@@ -5,6 +5,7 @@ import type { Url } from '../../../frontend/src/lib/models/types/overlay';
 import type { BingoLeaderboardEntry } from '../../../frontend/src/lib/models/types/bingo';
 import type { IronManLeaderboardEntry } from '../../../frontend/src/lib/models/types/ironman';
 import type { SlippiLauncherSettings } from '../../../frontend/src/lib/models/types/slippiData';
+import type { StartggConfig } from '../../../frontend/src/lib/models/types/startgg';
 import { inject, singleton } from 'tsyringe';
 import type { ElectronLog } from 'electron-log';
 import getAppDataPath from 'appdata-path';
@@ -40,6 +41,19 @@ export class ElectronSettingsStore {
 
 	setAuthorizationKey(key: string) {
 		this.store.set('settings.authorization.key', key);
+	}
+
+	getStartggConfig(): StartggConfig {
+		const stored = this.store.get('settings.startgg') as Partial<StartggConfig> | undefined;
+		return {
+			token: stored?.token?.trim() ?? '',
+			slug: stored?.slug?.trim() ?? '',
+			selectedQueue: Number.isInteger(stored?.selectedQueue) ? (stored!.selectedQueue as number) : -1,
+		};
+	}
+
+	setStartggConfig(patch: Partial<StartggConfig>) {
+		this.store.set('settings.startgg', { ...this.getStartggConfig(), ...patch });
 	}
 
 	getCurrentPlayerConnectCode(): string | undefined {

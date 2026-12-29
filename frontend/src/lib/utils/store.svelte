@@ -121,6 +121,7 @@
 	export const remoteAccess = writable<{ tailscale?: string; ngrok?: string }>({});
 	export const tailscaleStatus = writable<{ installed: boolean; authenticated: boolean; funnelActive: boolean } | undefined>(undefined);
 	export const mcpConnections = writable<import('$lib/models/types/mcp').McpConnection[]>([]);
+	export const startgg = writable<import('$lib/models/types/startgg').StartggState | undefined>(undefined);
 	/** The chat inside Froggi (components/chat). Electron holds the conversation, these mirror it. */
 	export const chatOpen = writable(false);
 	export const chatStatus = writable<import('$lib/models/types/chat').ChatStatus | undefined>(undefined);

@@ -34,6 +34,7 @@ import { PacketCapture } from './services/packetCapture';
 import { performUpdate } from './update/updateWindow';
 import { ElectronSettingsStore } from './services/store/storeSettings';
 import { ElectronSetService } from './services/setService';
+import { StartggService } from './services/startggService';
 import { NgrokService } from './services/ngrokService';
 import { ElectronWebhookStore } from './services/store/storeWebhook';
 import { SecretService } from './services/secretService';
@@ -393,6 +394,7 @@ try {
 			container.resolve(FrontendLogger);
 			container.resolve(PacketCapture);
 			container.resolve(ElectronSetService);
+			container.resolve(StartggService);
 			container.resolve(NgrokService);
 			container.resolve(AssetPackService);
 			container.resolve(SecretService);

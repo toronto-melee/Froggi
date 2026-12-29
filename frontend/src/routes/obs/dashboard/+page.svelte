@@ -2,6 +2,7 @@
 	import SecretUrl from '$lib/components/SecretUrl.svelte';
 	import QrReveal from '$lib/components/QrReveal.svelte';
 	import BackButton from '$lib/components/navigation/BackButton.svelte';
+	import StartggPanel from '$lib/components/dashboard/StartggPanel.svelte';
 	import { BestOf, ConnectionState, InGameState } from '$lib/models/enum';
 	import { obsStatus, OBS_STATUS_TEXT } from '$lib/utils/obsStatus';
 	import { CommandType } from '$lib/models/types/commandTypes';
@@ -288,6 +289,7 @@
 <main class="flex justify-center">
 <div class="w-full max-w-3xl">
 <BackButton />
+<StartggPanel />
 <h1 class="text-xl font-semibold text-secondary-color mb-4">Dashboard</h1>
 
 <!-- ── Match bar ── -->

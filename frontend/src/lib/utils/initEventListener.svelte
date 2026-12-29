@@ -55,6 +55,7 @@
 		continueSetAcrossSessions,
 		historyStatus,
 		mcpConnections,
+		startgg,
 		chatStatus,
 		chatHistory,
 		chatServers,
@@ -197,6 +198,13 @@
 					>[0];
 					if (!value) return;
 					dolphinState.set(value);
+				})();
+				break;
+			case 'Startgg':
+				(() => {
+					const value = payload[0] as Parameters<MessageEvents['Startgg']>[0];
+					if (!value) return;
+					startgg.set(value);
 				})();
 				break;
 			case 'FroggiSettings':
